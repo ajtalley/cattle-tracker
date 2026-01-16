@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cattle Tracker Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Larger touch targets */
+        input, select, button, textarea {
+            min-height: 44px;
+            font-size: 16px !important; /* Prevents iOS zoom on focus */
+        }
+        /* Smooth scrolling for mobile */
+        .scroll-container {
+            -webkit-overflow-scrolling: touch;
+        }
+        /* Tab navigation */
+        .tab-btn {
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background-color: #d97706;
+            color: white;
+        }
+        /* Card animations */
+        .animal-card {
+            transition: transform 0.15s ease;
+        }
+        .animal-card:active {
+            transform: scale(0.98);
+        }
+        /* Bottom safe area for phones with gesture bars */
+        .safe-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen safe-bottom">
+    <div class="max-w-lg mx-auto pb-20">
+        <!-- Header - Compact for mobile -->
+        <div class="bg-gradient-to-r from-amber-700 to-amber-600 p-4 sticky top-0 z-50 shadow-lg">
+            <h1 class="text-xl font-bold text-white flex items-center gap-2">
+                🐄 Cattle Tracker Pro
+            </h1>
+            <p class="text-amber-100 text-sm">Track your herd, calves & tags</p>
+        </div>
+
+        <!-- Stats Cards - 2x2 grid optimized for mobile -->
+        <div class="grid grid-cols-2 gap-3 p-3">
+            <div class="bg-white rounded-xl p-3 shadow-md border-l-4 border-amber-500">
+                <p class="text-gray-500 text-xs">Total Head</p>
+                <p class="text-2xl font-bold text-gray-800" id="totalHead">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-3 shadow-md border-l-4 border-green-500">
+                <p class="text-gray-500 text-xs">Cows</p>
+                <p class="text-2xl font-bold text-gray-800" id="totalCows">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-3 shadow-md border-l-4 border-blue-500">
+                <p class="text-gray-500 text-xs">Bulls</p>
+                <p class="text-2xl font-bold text-gray-800" id="totalBulls">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-3 shadow-md border-l-4 border-pink-500">
+                <p class="text-gray-500 text-xs">Calves (2024+)</p>
+                <p class="text-2xl font-bold text-gray-800" id="totalCalves">0</p>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="flex gap-2 px-3 mb-3">
+            <button onclick="showTab('list')" id="tabList" class="tab-btn active flex-1 py-3 px-4 rounded-lg font-medium text-sm bg-gray-200 text-gray-700">
+                📋 Herd List
+            </button>
+            <button onclick="showTab('add')" id="tabAdd" class="tab-btn flex-1 py-3 px-4 rounded-lg font-medium text-sm bg-gray-200 text-gray-700">
+                ➕ Add Animal
+            </button>
+        </div>
+
+        <!-- Herd List Tab -->
+        <div id="listTab" class="px-3">
+            <!-- Search & Filter - Stacked for mobile -->
+            <div class="bg-white rounded-xl p-3 shadow-md mb-3 space-y-2">
+                <input type="text" id="searchInput" placeholder="🔍 Search by tag number..."
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent">
+                <select id="filterType" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white">
+                    <option value="">All Types</option>
+                    <option value="cow">🐄 Cows</option>
+                    <option value="bull">🐂 Bulls</option>
+                    <option value="heifer">🐄 Heifers</option>
+                    <option value="steer">🐂 Steers</option>
+                    <option value="calf">🐮 Calves</option>
+                </select>
+            </div>
+
+            <!-- Animal Cards (mobile-friendly instead of table) -->
+            <div id="herdCards" class="space-y-3 scroll-container">
+                <div class="bg-white rounded-xl p-6 text-center text-gray-400 shadow-md">
+                    No animals yet. Tap "Add Animal" to start!
+                </div>
+            </div>
+
+            <!-- Import/Export Buttons -->
+            <div class="flex gap-2 mt-4 mb-4">
+                <button onclick="exportData()" class="flex-1 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white font-medium py-3 px-4 rounded-lg transition flex items-center justify-center gap-2">
+                    📥 Export
+                </button>
+                <button onclick="document.getElementById('importFile').click()" class="flex-1 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium py-3 px-4 rounded-lg transition flex items-center justify-center gap-2">
+                    📤 Import
+                </button>
+                <input type="file" id="importFile" accept=".csv" class="hidden" onchange="importData(event)">
+            </div>
+        </div>
+
+        <!-- Add Animal Tab -->
+        <div id="addTab" class="px-3 hidden">
+            <div class="bg-white rounded-xl p-4 shadow-md">
+                <form id="addForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Tag Number *</label>
+                        <input type="text" id="tagNumber" required placeholder="e.g., 2024-001"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Type *</label>
+                        <select id="animalType" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 bg-white">
+                            <option value="">Select type...</option>
+                            <option value="cow">🐄 Cow</option>
+                            <option value="bull">🐂 Bull</option>
+                            <option value="heifer">🐄 Heifer</option>
+                            <option value="steer">🐂 Steer</option>
+                            <option value="calf-bull">🐮 Bull Calf</option>
+                            <option value="calf-heifer">🐮 Heifer Calf</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Birth Date</label>
+                        <input type="date" id="birthDate" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Dam (Mother)</label>
+                            <input type="text" id="damTag" placeholder="Tag #"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Sire (Father)</label>
+                            <input type="text" id="sireTag" placeholder="Tag #"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Notes</label>
+                        <textarea id="notes" rows="3" placeholder="Any additional notes..."
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500"></textarea>
+                    </div>
+                    <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-semibold py-4 px-4 rounded-lg transition text-lg">
+                        ✓ Add to Herd
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <p class="text-center text-gray-400 text-xs mt-4 px-3">Data saves automatically in your browser</p>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-end justify-center">
+        <div class="bg-white w-full max-w-lg rounded-t-2xl p-6 safe-bottom">
+            <h3 class="text-lg font-semibold text-gray-800 mb-2">Remove Animal?</h3>
+            <p class="text-gray-600 mb-4" id="deleteModalText">Are you sure you want to remove this animal from your herd?</p>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-3 px-4 rounded-lg">
+                    Cancel
+                </button>
+                <button onclick="confirmDelete()" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-3 px-4 rounded-lg">
+                    Remove
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-20 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-lg z-50 hidden">
+        <span id="toastText">Animal added!</span>
+    </div>
+
+    <script>
+        // Data storage
+        let herd = JSON.parse(localStorage.getItem('cattleHerd')) || [];
+        let deleteIndex = null;
+
+        // Tab switching
+        function showTab(tab) {
+            document.getElementById('listTab').classList.toggle('hidden', tab !== 'list');
+            document.getElementById('addTab').classList.toggle('hidden', tab !== 'add');
+            document.getElementById('tabList').classList.toggle('active', tab === 'list');
+            document.getElementById('tabAdd').classList.toggle('active', tab === 'add');
+        }
+
+        // Toast notification
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2000);
+        }
+
+        // Save to localStorage
+        function saveData() {
+            localStorage.setItem('cattleHerd', JSON.stringify(herd));
+            updateStats();
+            renderCards();
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalHead').textContent = herd.length;
+            document.getElementById('totalCows').textContent = herd.filter(a => a.type === 'cow').length;
+            document.getElementById('totalBulls').textContent = herd.filter(a => a.type === 'bull').length;
+            document.getElementById('totalCalves').textContent = herd.filter(a =>
+                (a.type === 'calf-bull' || a.type === 'calf-heifer') &&
+                a.birthDate && new Date(a.birthDate).getFullYear() >= 2024
+            ).length;
+        }
+
+        // Render cards (mobile-friendly)
+        function renderCards() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const filter = document.getElementById('filterType').value;
+
+            let filtered = herd.filter(animal => {
+                const matchesSearch = animal.tagNumber.toLowerCase().includes(search) ||
+                    (animal.damTag && animal.damTag.toLowerCase().includes(search)) ||
+                    (animal.sireTag && animal.sireTag.toLowerCase().includes(search));
+                const matchesFilter = !filter ||
+                    animal.type === filter ||
+                    (filter === 'calf' && animal.type.startsWith('calf'));
+                return matchesSearch && matchesFilter;
+            });
+
+            const container = document.getElementById('herdCards');
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-xl p-6 text-center text-gray-400 shadow-md">
+                        ${herd.length === 0 ? 'No animals yet. Tap "Add Animal" to start!' : 'No animals match your search.'}
+                    </div>`;
+                return;
+            }
+
+            const typeLabels = {
+                'cow': '🐄 Cow', 'bull': '🐂 Bull', 'heifer': '🐄 Heifer',
+                'steer': '🐂 Steer', 'calf-bull': '🐮 Bull Calf', 'calf-heifer': '🐮 Heifer Calf'
+            };
+
+            const typeColors = {
+                'cow': 'border-green-500', 'bull': 'border-blue-500', 'heifer': 'border-green-400',
+                'steer': 'border-blue-400', 'calf-bull': 'border-pink-400', 'calf-heifer': 'border-pink-500'
+            };
+
+            container.innerHTML = filtered.map((animal) => {
+                const originalIdx = herd.indexOf(animal);
+                return `
+                    <div class="animal-card bg-white rounded-xl p-4 shadow-md border-l-4 ${typeColors[animal.type] || 'border-gray-300'}">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-lg font-bold text-gray-800">${animal.tagNumber}</span>
+                                    <span class="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded-full">${typeLabels[animal.type] || animal.type}</span>
+                                </div>
+                                <div class="text-sm text-gray-500 space-y-1">
+                                    ${animal.birthDate ? `<p>📅 Born: ${formatDate(animal.birthDate)}</p>` : ''}
+                                    ${animal.damTag || animal.sireTag ? `<p>👨‍👩‍👧 Dam: ${animal.damTag || '-'} | Sire: ${animal.sireTag || '-'}</p>` : ''}
+                                    ${animal.notes ? `<p class="text-gray-400 italic">📝 ${animal.notes}</p>` : ''}
+                                </div>
+                            </div>
+                            <button onclick="openDeleteModal(${originalIdx}, '${animal.tagNumber}')" 
+                                class="text-red-500 hover:text-red-700 p-2 -mr-2 -mt-1">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Format date for display
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        // Delete modal functions
+        function openDeleteModal(idx, tagNumber) {
+            deleteIndex = idx;
+            document.getElementById('deleteModalText').textContent = `Remove ${tagNumber} from your herd?`;
+            document.getElementById('deleteModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            deleteIndex = null;
+        }
+
+        function confirmDelete() {
+            if (deleteIndex !== null) {
+                herd.splice(deleteIndex, 1);
+                saveData();
+                showToast('Animal removed');
+            }
+            closeDeleteModal();
+        }
+
+        // Add animal
+        document.getElementById('addForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const animal = {
+                tagNumber: document.getElementById('tagNumber').value,
+                type: document.getElementById('animalType').value,
+                birthDate: document.getElementById('birthDate').value,
+                damTag: document.getElementById('damTag').value,
+                sireTag: document.getElementById('sireTag').value,
+                notes: document.getElementById('notes').value,
+                dateAdded: new Date().toISOString()
+            };
+            herd.push(animal);
+            saveData();
+            this.reset();
+            showToast('Animal added!');
+            showTab('list');
+        });
+
+        // Export to CSV
+        function exportData() {
+            const headers = ['Tag Number', 'Type', 'Birth Date', 'Dam Tag', 'Sire Tag', 'Notes'];
+            const rows = herd.map(a => [a.tagNumber, a.type, a.birthDate, a.damTag, a.sireTag, a.notes]);
+            const csv = [headers, ...rows].map(r => r.map(c => `"${c || ''}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cattle-herd-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            showToast('CSV exported!');
+        }
+
+        // Import from CSV
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const lines = e.target.result.split('\n').slice(1);
+                let count = 0;
+                lines.forEach(line => {
+                    const cols = line.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
+                    if (cols && cols.length >= 2) {
+                        herd.push({
+                            tagNumber: cols[0]?.replace(/"/g, '') || '',
+                            type: cols[1]?.replace(/"/g, '') || '',
+                            birthDate: cols[2]?.replace(/"/g, '') || '',
+                            damTag: cols[3]?.replace(/"/g, '') || '',
+                            sireTag: cols[4]?.replace(/"/g, '') || '',
+                            notes: cols[5]?.replace(/"/g, '') || '',
+                            dateAdded: new Date().toISOString()
+                        });
+                        count++;
+                    }
+                });
+                saveData();
+                showToast(`${count} animals imported!`);
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // Search & filter listeners
+        document.getElementById('searchInput').addEventListener('input', renderCards);
+        document.getElementById('filterType').addEventListener('change', renderCards);
+
+        // Close modal on backdrop click
+        document.getElementById('deleteModal').addEventListener('click', function(e) {
+            if (e.target === this) closeDeleteModal();
+        });
+
+        // Initial render
+        updateStats();
+        renderCards();
+    </script>
+</body>
+</html>
